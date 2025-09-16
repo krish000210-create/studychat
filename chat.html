@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>StudyBot Chat</title>
+<style>
+body { margin:0; font-family: Arial, sans-serif; background:#f4f4f4; }
+header { background:#0d47a1; color:white; padding:15px; text-align:center; }
+#chat { padding:20px; height:75vh; overflow-y:auto; display:flex; flex-direction:column; }
+.msg { margin:10px 0; padding:10px; border-radius:8px; max-width:70%; }
+.user { background:#bbdefb; align-self:flex-end; }
+.bot { background:#e0e0e0; align-self:flex-start; }
+form { display:flex; padding:10px; background:#fff; }
+input { flex:1; padding:10px; border:1px solid #ccc; border-radius:5px; }
+button { padding:10px 15px; margin-left:10px; border:none; background:#0d47a1; color:white; border-radius:5px; cursor:pointer; }
+button:hover { background:#08306b; }
+</style>
+</head>
+<body>
+<header>
+  <h1>StudyBot Chat</h1>
+</header>
+<div id="chat"></div>
+<form id="chatForm">
+  <input id="q" type="text" placeholder="Ask a study question..." required />
+  <button type="submit">Send</button>
+</form>
+
+<script>
+const chat = document.getElementById('chat');
+const form = document.getElementById('chatForm');
+const input = document.getElementById('q');
+
+// Stores the conversation history
+const conversationHistory = [];
+
+// 🔽🔽🔽 DANGER ZONE 🔽🔽🔽
+// Your API key is visible to anyone who views this page's source code!
+// This is okay for a quick personal test, but for a real website,
+// you MUST hide your key on a backend server to prevent misuse.
+//
+// GET YOUR FREE API KEY from Google AI Studio: https://aistudio.google.com/app/apikey
+const API_KEY = 'VAIzaSyBQIqwWOWhm_qutc6d2f9pe9C07HyDmbRc';
+// 🔼🔼🔼 DANGER ZONE 🔼🔼🔼
+
+// Note: 'gemini-2.0-flash' is not a valid model. Using 'gemini-1.5-flash-latest'.
+const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${API_KEY}`;
+
+function addMsg(role, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div; // Return the element to update it later
+}
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = input.value.trim();
+  if (!q) return;
+
+  // Add user message to history and display it
+  conversationHistory.push({ role: 'user', parts: [{ text: q }] });
+  addMsg('user', "You: " + q);
+  input.value = '';
+  const botMsg = addMsg('bot', "Bot: Thinking...");
+
+  if (API_KEY === 'VAIzaSyBQIqwWOWhm_qutc6d2f9pe9C07HyDmbRc') {
+    botMsg.textContent = "Bot: Please add your API key in the script section of chat.html";
+    return;
+  }
+
+  try {
+    const resp = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: conversationHistory,
+        systemInstruction: {
+          parts: [{
+            text: "You are StudyBot, an expert AI assistant for students. Your goal is to provide accurate, clear, and helpful answers to study-related questions across all subjects. Explain concepts simply, use examples when helpful, and maintain a supportive and encouraging tone."
+          }]
+        }
+      })
+    });
+    if (!resp.ok) {
+      const errorData = await resp.json().catch(() => null);
+      throw new Error(errorData?.error?.message || `API Error: ${resp.status}`);
+    }
+    const data = await resp.json();
+    const botResponseText = data.candidates?.[0]?.content?.parts?.[0]?.text || "I'm not sure how to respond to that.";
+    
+    // Add bot response to history and display it
+    conversationHistory.push({ role: 'model', parts: [{ text: botResponseText }] });
+    botMsg.textContent = "Bot: " + botResponseText;
+
+  } catch (err) {
+    // On error, remove the last user message from history to allow a retry
+    conversationHistory.pop();
+    console.error(err);
+    botMsg.textContent = `Bot: ${err.message || "Error contacting API. Check console."}`;
+  }
+});
+</script>
+</body>
+</html>
